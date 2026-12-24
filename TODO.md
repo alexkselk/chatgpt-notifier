@@ -10,3 +10,6 @@
 
 - [x] Context-sensitive completion notification routing.
 - [ ] Verify sidebar lifecycle, toast and desktop notification routing in Chrome.
+
+- [x] Preserve generation on new-chat URL adoption; explicit cancellation; deduplicate completion by timestamp.
+- [ ] Verify short requests and server-error detection with live DOM evidence.
