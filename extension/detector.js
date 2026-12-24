@@ -2,7 +2,8 @@
  if(globalThis.__chatgptNotifierV3)return;
  globalThis.__chatgptNotifierV3=true;
  let disposed=false;
- function alive(){try{if(chrome.runtime?.id)return !disposed;}catch{}dispose();return false;}
+ const iconURL=chrome.runtime.getURL('icon-32.png');
+ function alive(){if(disposed)return false;try{if(chrome.runtime?.id){chrome.runtime.getManifest();return true;}}catch{}dispose();return false;}
  function dispose(){if(disposed)return;disposed=true;clearInterval(faviconInterval);clearInterval(scanInterval);clearTimeout(timer);observer.disconnect();document.removeEventListener('click',onClick,true);restoreFavicon();}
  let faviconState='idle',overlay=null,originals=new Map(),source='',base=null,loading=false,rendered='';
  function restoreFavicon(){
@@ -15,8 +16,7 @@
   
   const links=[...document.querySelectorAll('link[rel~="icon"]')].filter(el=>el!==overlay);
   for(const el of links){if(!originals.has(el))originals.set(el,el.getAttribute('rel'));}
-  const candidate=[...originals.keys()].filter(el=>el.isConnected&&el.href.startsWith(location.origin+'/')).sort((a,b)=>Number(b.href.includes('.png'))-Number(a.href.includes('.png')))[0];
-  const next=chrome.runtime.getURL('icon-32.png');
+  const next=iconURL;
   if(next!==source){source=next;base=null;loading=false;rendered='';}
   if(!base){if(!loading){loading=true;const img=new Image();img.onload=()=>{if(source!==next)return;base=img;loading=false;paintFavicon();};img.onerror=()=>{if(source===next)loading=false;};img.src=next;}return;}
   for(const el of links)el.setAttribute('rel','chatgpt-notifier-original');
@@ -28,7 +28,7 @@
  const faviconInterval=setInterval(()=>{if(alive())paintFavicon();},1000);
  let url=location.href, busy=false, started=0, timer, cancelled=false, last='';
  const stop=()=>document.querySelector('button[data-composer-primary-action][aria-label="Stop"],[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="Stop streaming"],button[aria-label="Остановить генерацию"]');
- function send(status){if(!alive())return;const key=JSON.stringify([location.href,document.title,status,started]);if(key===last)return;last=key;try{chrome.runtime.sendMessage({type:'state',status,url:location.href,title:document.title,started}).catch(e=>{if(!alive())return;if(last===key)last='';console.warn('ChatGPT Notifier:',e.message);});}catch(e){if(alive()){last='';console.warn('ChatGPT Notifier:',e.message);}}}
+ function send(status){if(!alive())return;const key=JSON.stringify([location.href,document.title,status,started]);if(key===last)return;last=key;try{chrome.runtime.sendMessage({type:'state',status,url:location.href,title:document.title,started}).catch(e=>{if(/context invalidated/i.test(e.message)){dispose();return;}if(!alive())return;if(last===key)last='';console.warn('ChatGPT Notifier:',e.message);});}catch(e){if(/context invalidated/i.test(e.message)){dispose();return;}if(alive()){last='';console.warn('ChatGPT Notifier:',e.message);}}}
  function scan(){
  if(!alive())return;
  if(url!==location.href){url=location.href;busy=false;cancelled=false;started=0;clearTimeout(timer);timer=null;send('idle');}
