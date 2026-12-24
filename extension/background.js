@@ -9,11 +9,11 @@ async function sound(volume){const contexts=await chrome.runtime.getContexts({co
 const panels=new Map();
 chrome.runtime.onConnect.addListener(port=>{
  if(port.name!=='sidebar')return;
- port.onMessage.addListener(m=>{if(Number.isInteger(m.windowId))panels.set(port,m.windowId);});
+ port.onMessage.addListener(m=>{if(Number.isInteger(m.windowId))panels.set(port,{windowId:m.windowId,visible:m.visible===true});});
  port.onDisconnect.addListener(()=>panels.delete(port));
 });
 function showToast(id,title){
- const host=document.createElement('div');host.style.cssText='all:initial;position:fixed;top:20px;right:20px;z-index:2147483647';
+ const host=document.createElement('div');host.style.cssText='all:initial;position:fixed!important;top:20px!important;right:20px!important;z-index:2147483647!important;display:block!important';
  const root=host.attachShadow({mode:'closed'}),button=document.createElement('button');
  button.style.cssText='all:initial;display:block;max-width:340px;padding:16px 20px;border:0;border-radius:8px;background-color:#252628!important;color:#e8e8e8!important;color-scheme:dark;font:14px system-ui;text-align:left;cursor:pointer;box-shadow:0 6px 24px #0005';
  const heading=document.createElement('strong');heading.textContent='ChatGPT · Response ready';
@@ -25,7 +25,7 @@ async function notify(id,chat,tab){
  const s=await settings();let win,active;try{win=await chrome.windows.getLastFocused();[active]=await chrome.tabs.query({windowId:win.id,active:true});}catch{}
  if(s.backgroundOnly&&win?.focused&&active?.id===id)return;
  if(s.notifications){
-  let shown=win?.focused&&[...panels.values()].includes(win.id);
+  let shown=win?.focused&&[...panels.values()].some(p=>p.windowId===win.id&&p.visible);
   if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||'ChatGPT']});shown=true;}catch{}}
   if(!shown)await chrome.notifications.create('chat-'+id,{type:'basic',iconUrl:'icon-128.png',title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);
  }
