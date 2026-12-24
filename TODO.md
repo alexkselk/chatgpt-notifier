@@ -4,3 +4,6 @@
 - [ ] Validate actual ChatGPT DOM and thinking/tool transitions in Chrome.
 - [ ] Validate cancellation, navigation, simultaneous tabs and background notifications.
 - [ ] Stabilize and release.
+
+- [x] Retain and display last observed request duration in sidebar.
+- [ ] Validate duration retention and cancellation in Chrome.
