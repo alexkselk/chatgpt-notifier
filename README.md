@@ -11,3 +11,5 @@ Completion routing: visible sidebar in focused Chrome window, otherwise an in-pa
 Generation timing excludes the completion debounce; manual stop is displayed as Cancelled. New-chat URL adoption preserves the running timer. Detection remains DOM-based and may miss extremely short requests or misclassify server errors.
 
 Version 0.1.13: completion routing is mutually exclusive: visible sidebar, in-page toast, or silent desktop notification. Background-only suppresses alerts and sound for the focused originating chat. Sound is independently configurable.
+
+Tab favicon indicators: yellow during generation, green for unread completion; the original favicon is restored on read. Uses local canvas compositing of the page favicon; no new permissions. Existing ChatGPT tabs should be refreshed after upgrading.
