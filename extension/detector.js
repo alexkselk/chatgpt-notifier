@@ -1,6 +1,6 @@
 (() => {
  let url=location.href, busy=false, started=0, timer, cancelled=false, last='', baseline='';
- const stop=()=>document.querySelector('[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="Stop streaming"],button[aria-label="Остановить генерацию"]');
+ const stop=()=>document.querySelector('button[data-composer-primary-action][aria-label="Stop"],[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="Stop streaming"],button[aria-label="Остановить генерацию"]');
  const response=()=>Array.from(document.querySelectorAll('[data-message-author-role="assistant"]')).at(-1)?.textContent||'';
  function send(status){const key=JSON.stringify([location.href,document.title,status,started]);if(key===last)return;last=key;chrome.runtime.sendMessage({type:'state',status,url:location.href,title:document.title,started}).catch(()=>{});}
  function scan(){
@@ -10,6 +10,6 @@
  else if(!busy&&!last)send('idle');
  }
  document.addEventListener('click',e=>{if(stop()?.contains(e.target))cancelled=true;},true);
- new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-label','data-testid']});
+ new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-label','data-testid','data-composer-primary-action']});
  setInterval(scan,1000);scan();
 })();
