@@ -5,3 +5,5 @@ Experimental MVP. Load `extension/` via chrome://extensions (Developer mode → 
 The popup source is retained but is not bound to the toolbar action.
 
 The sidebar displays elapsed time while generating and retains the last observed request duration after completion or cancellation, including after marking it read. Unobserved requests show a dash. Timing is session-scoped.
+
+Completion routing: visible sidebar in focused Chrome window, otherwise an in-page toast in the active tab, otherwise a desktop notification. Toast and desktop notification open the originating chat. All-site host access enables toast injection; restricted pages fall back to desktop notifications. No page content is collected by the toast.
