@@ -1,1 +1,21 @@
-*{box-sizing:border-box}body{font:14px system-ui;margin:16px;color:CanvasText;background:Canvas;color-scheme:light dark}.popup{width:330px}h2{font-size:17px;margin:0 0 12px}#summary{opacity:.75;margin-bottom:12px}main{display:grid;gap:6px;margin-bottom:12px}button{font:inherit;cursor:pointer;border:1px solid #8886;border-radius:8px;padding:8px;background:transparent;color:inherit}.chat{text-align:left;display:grid;grid-template-columns:12px 1fr;gap:8px;align-items:center;width:100%}.dot{width:9px;height:9px;border-radius:50%;background:#888}.generating{background:#d99b18}.completed{background:#16834b}.label{overflow-wrap:anywhere}.meta{display:block;font-size:12px;opacity:.7;margin-top:3px}label{display:block;margin:10px 0}details{margin-top:12px}#panel{width:100%}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#252628;--fg:#e8e8e8;--muted:#a3a5a9;--hover:#303235}
+body{font:14px system-ui,sans-serif;margin:0;padding:20px 16px;color:var(--fg);background:var(--bg)}
+.popup{width:330px}
+h2{font-size:18px;font-weight:600;letter-spacing:-.3px;margin:0 0 8px}
+#summary{color:var(--muted);font-size:12px;margin-bottom:22px}
+main{display:grid;gap:3px;margin:0 -8px 24px}
+button{font:inherit;cursor:pointer;border:0;border-radius:4px;padding:9px 10px;background:transparent;color:inherit}
+button:hover{background:var(--hover)}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid #a3a5a9;outline-offset:2px}
+.chat{text-align:left;display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;align-items:start;width:100%;padding:10px 8px}
+.dot{width:7px;height:7px;border-radius:50%;background:#777a80;margin-top:6px}
+.generating{background:#e5ad48}.completed{background:#51b88a}
+.label{overflow-wrap:anywhere;line-height:1.4}
+.meta{display:block;font-size:12px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+label{display:flex;align-items:center;gap:8px;margin:12px 0;color:var(--muted)}
+input{accent-color:#a3a5a9}
+details{margin-top:16px}
+summary{cursor:pointer;color:var(--muted);padding:6px 0}
+#panel{width:100%}
+#settings button{padding-left:0;color:var(--fg)}

@@ -22,3 +22,4 @@ chrome.runtime.onMessage.addListener((m,sender)=>{
  if(m.type==='open')serial(()=>open(m.id));
  if(m.type==='test')serial(async()=>{const s=await settings();await chrome.notifications.create({type:'basic',iconUrl:'icon.svg',title:'ChatGPT Notifier',message:'Test notification'}).catch(console.error);await sound(s.volume);});
 });serial(sync);
+chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true}).catch(console.error);
