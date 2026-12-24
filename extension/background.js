@@ -23,8 +23,8 @@ function showToast(id,title){
 }
 async function notify(id,chat,tab){
  const s=await settings();let win,active;try{win=await chrome.windows.getLastFocused();[active]=await chrome.tabs.query({windowId:win.id,active:true});}catch{}
- if(s.backgroundOnly&&win?.focused&&active?.id===id)return;
- if(s.notifications){
+ const suppressNotification=s.backgroundOnly&&win?.focused&&active?.id===id;
+ if(s.notifications&&!suppressNotification){
   let shown=win?.focused&&[...panels.values()].some(p=>p.windowId===win.id&&p.visible);
   if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||'ChatGPT']});shown=true;}catch{}}
   if(!shown)await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:chrome.runtime.getURL('icon-128.png'),title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);
