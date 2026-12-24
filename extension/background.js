@@ -29,7 +29,8 @@ async function notify(id,chat,tab){
   if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||'ChatGPT']});shown=true;}catch{}}
   if(!shown)await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:chrome.runtime.getURL('icon-128.png'),title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);
  }
- if(s.sound)await sound(s.volume).catch(console.error);
+ const quickFocused=win?.focused&&active?.id===id&&Number.isFinite(chat.duration)&&chat.duration<15000;
+ if(s.sound&&!quickFocused)await sound(s.volume).catch(console.error);
 }
 async function ensureDetector(t){if(!isChat(t.url)||t.discarded||t.status==='loading')return;try{const p=await chrome.tabs.sendMessage(t.id,{type:'ping'});if(p?.version===3)return;}catch{}try{await chrome.scripting.executeScript({target:{tabId:t.id},files:['detector.js']});}catch(e){console.warn('Detector injection',t.id,e.message);}}
 async function sync(){const chats=await registry();const tabs=await chrome.tabs.query({});const valid=new Set();for(const t of tabs){if(!isChat(t.url))continue;valid.add(String(t.id));const old=chats[t.id];chats[t.id]={...(old?.url===t.url?old:{status:'unknown',unread:false}),title:t.title||old?.title||'ChatGPT',url:t.url};}for(const id of Object.keys(chats))if(!valid.has(id))delete chats[id];await save(chats);await Promise.all(tabs.map(ensureDetector));}
