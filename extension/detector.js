@@ -1,6 +1,9 @@
 (() => {
  if(globalThis.__chatgptNotifierV3)return;
  globalThis.__chatgptNotifierV3=true;
+ let disposed=false;
+ function alive(){try{if(chrome.runtime?.id)return !disposed;}catch{}dispose();return false;}
+ function dispose(){if(disposed)return;disposed=true;clearInterval(faviconInterval);clearInterval(scanInterval);clearTimeout(timer);observer.disconnect();document.removeEventListener('click',onClick,true);restoreFavicon();}
  let faviconState='idle',overlay=null,originals=new Map(),source='',base=null,loading=false,rendered='';
  function restoreFavicon(){
   overlay?.remove();overlay=null;rendered='';
@@ -8,6 +11,7 @@
   originals.clear();
  }
  function paintFavicon(){
+  if(!alive())return;
   
   const links=[...document.querySelectorAll('link[rel~="icon"]')].filter(el=>el!==overlay);
   for(const el of links){if(!originals.has(el))originals.set(el,el.getAttribute('rel'));}
@@ -21,18 +25,20 @@
   if(!overlay.isConnected)document.head.append(overlay);
  }
  chrome.runtime.onMessage.addListener(m=>{if(m.type==='favicon-state'){faviconState=m.status;paintFavicon();}});
- const faviconInterval=setInterval(()=>{if(!chrome.runtime?.id){clearInterval(faviconInterval);restoreFavicon();return;}paintFavicon();},1000);
+ const faviconInterval=setInterval(()=>{if(alive())paintFavicon();},1000);
  let url=location.href, busy=false, started=0, timer, cancelled=false, last='';
  const stop=()=>document.querySelector('button[data-composer-primary-action][aria-label="Stop"],[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="Stop streaming"],button[aria-label="Остановить генерацию"]');
- function send(status){const key=JSON.stringify([location.href,document.title,status,started]);if(key===last)return;last=key;chrome.runtime.sendMessage({type:'state',status,url:location.href,title:document.title,started}).catch(e=>{if(last===key)last='';console.warn('ChatGPT Notifier:',e.message);});}
+ function send(status){if(!alive())return;const key=JSON.stringify([location.href,document.title,status,started]);if(key===last)return;last=key;try{chrome.runtime.sendMessage({type:'state',status,url:location.href,title:document.title,started}).catch(e=>{if(!alive())return;if(last===key)last='';console.warn('ChatGPT Notifier:',e.message);});}catch(e){if(alive()){last='';console.warn('ChatGPT Notifier:',e.message);}}}
  function scan(){
+ if(!alive())return;
  if(url!==location.href){url=location.href;busy=false;cancelled=false;started=0;clearTimeout(timer);timer=null;send('idle');}
  if(stop()){clearTimeout(timer);timer=null;if(!busy){busy=true;started=Date.now();cancelled=false;}send('generating');return;}
- if(busy&&!timer){timer=setTimeout(()=>{timer=null;if(stop())return;busy=false;send(cancelled?'idle':'completed');},1800);}
+ if(busy&&!timer){timer=setTimeout(()=>{timer=null;if(!alive()||stop())return;busy=false;send(cancelled?'idle':'completed');},1800);}
  else if(!busy&&!last)send('idle');
  }
- document.addEventListener('click',e=>{if(stop()?.contains(e.target))cancelled=true;},true);
- new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-label','data-testid','data-composer-primary-action']});
+ function onClick(e){if(alive()&&stop()?.contains(e.target))cancelled=true;}
+ document.addEventListener('click',onClick,true);
+ const observer=new MutationObserver(scan);observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-label','data-testid','data-composer-primary-action']});
  chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(m.type==='ping')reply({version:3,stop:!!stop(),busy,started,title:document.title});});
- setInterval(scan,1000);scan();
+ const scanInterval=setInterval(scan,1000);scan();
 })();
