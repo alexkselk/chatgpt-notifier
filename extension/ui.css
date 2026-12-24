@@ -23,3 +23,6 @@ input{accent-color:#a3a5a9}
 #settings-toggle{display:grid;place-items:center;padding:5px;color:var(--muted);flex:none}
 #settings-toggle[aria-expanded="true"]{color:var(--fg)}
 #settings:not([hidden]){margin:-8px 0 20px}
+
+.heading{margin-bottom:18px}
+.heading #summary{margin:0}
