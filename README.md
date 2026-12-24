@@ -13,3 +13,5 @@ Generation timing excludes the completion debounce; manual stop is displayed as 
 Version 0.1.13: completion routing is mutually exclusive: visible sidebar, in-page toast, or silent desktop notification. Background-only suppresses alerts and sound for the focused originating chat. Sound is independently configurable.
 
 Tab favicon indicators: yellow during generation, green for unread completion; the original favicon is restored on read. Uses local canvas compositing of the page favicon; no new permissions. Existing ChatGPT tabs should be refreshed after upgrading.
+
+Version 0.1.16 uses the bundled notifier logo for all three favicon states, including idle (no dot). Original page icons are restored when the favicon controller shuts down.
