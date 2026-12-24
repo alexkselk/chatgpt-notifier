@@ -8,20 +8,20 @@
   originals.clear();
  }
  function paintFavicon(){
-  if(faviconState==='idle'){restoreFavicon();return;}
+  
   const links=[...document.querySelectorAll('link[rel~="icon"]')].filter(el=>el!==overlay);
   for(const el of links){if(!originals.has(el))originals.set(el,el.getAttribute('rel'));}
   const candidate=[...originals.keys()].filter(el=>el.isConnected&&el.href.startsWith(location.origin+'/')).sort((a,b)=>Number(b.href.includes('.png'))-Number(a.href.includes('.png')))[0];
-  const next=candidate?.href||source||new URL('/favicon.ico',location.origin).href;
+  const next=chrome.runtime.getURL('icon-32.png');
   if(next!==source){source=next;base=null;loading=false;rendered='';}
   if(!base){if(!loading){loading=true;const img=new Image();img.onload=()=>{if(source!==next)return;base=img;loading=false;paintFavicon();};img.onerror=()=>{if(source===next)loading=false;};img.src=next;}return;}
   for(const el of links)el.setAttribute('rel','chatgpt-notifier-original');
   if(!overlay){overlay=document.createElement('link');overlay.rel='icon';overlay.type='image/png';overlay.sizes='32x32';rendered='';}
-  if(rendered!==faviconState){const c=document.createElement('canvas');c.width=c.height=32;const ctx=c.getContext('2d');ctx.drawImage(base,0,0,32,32);ctx.beginPath();ctx.arc(25,25,7,0,Math.PI*2);ctx.fillStyle='#252628';ctx.fill();ctx.beginPath();ctx.arc(25,25,5.5,0,Math.PI*2);ctx.fillStyle=faviconState==='generating'?'#e5ad48':'#51b88a';ctx.fill();overlay.href=c.toDataURL();rendered=faviconState;}
+  if(rendered!==faviconState){const c=document.createElement('canvas');c.width=c.height=32;const ctx=c.getContext('2d');ctx.drawImage(base,0,0,32,32);if(faviconState!=='idle'){ctx.beginPath();ctx.arc(25,25,7,0,Math.PI*2);ctx.fillStyle='#252628';ctx.fill();ctx.beginPath();ctx.arc(25,25,5.5,0,Math.PI*2);ctx.fillStyle=faviconState==='generating'?'#e5ad48':'#51b88a';ctx.fill();}overlay.href=c.toDataURL();rendered=faviconState;}
   if(!overlay.isConnected)document.head.append(overlay);
  }
  chrome.runtime.onMessage.addListener(m=>{if(m.type==='favicon-state'){faviconState=m.status;paintFavicon();}});
- const faviconInterval=setInterval(()=>{if(!chrome.runtime?.id){clearInterval(faviconInterval);restoreFavicon();return;}if(faviconState!=='idle')paintFavicon();},1000);
+ const faviconInterval=setInterval(()=>{if(!chrome.runtime?.id){clearInterval(faviconInterval);restoreFavicon();return;}paintFavicon();},1000);
  let url=location.href, busy=false, started=0, timer, cancelled=false, last='';
  const stop=()=>document.querySelector('button[data-composer-primary-action][aria-label="Stop"],[data-testid="stop-button"],button[aria-label="Stop generating"],button[aria-label="Stop streaming"],button[aria-label="Остановить генерацию"]');
  function send(status){const key=JSON.stringify([location.href,document.title,status,started]);if(key===last)return;last=key;chrome.runtime.sendMessage({type:'state',status,url:location.href,title:document.title,started}).catch(e=>{if(last===key)last='';console.warn('ChatGPT Notifier:',e.message);});}
