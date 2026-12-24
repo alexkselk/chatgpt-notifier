@@ -1,0 +1,24 @@
+const defaults={notifications:true,sound:true,backgroundOnly:true,volume:0.6};
+let queue=Promise.resolve();
+const serial=fn=>{queue=queue.then(fn).catch(console.error);};
+const isChat=url=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(url||'');
+async function registry(){return (await chrome.storage.session.get('chats')).chats||{};}
+async function save(chats){await chrome.storage.session.set({chats});const a=Object.values(chats),ready=a.filter(x=>x.unread).length,busy=a.filter(x=>x.status==='generating').length;await chrome.action.setBadgeText({text:String(ready||busy||'')});await chrome.action.setBadgeBackgroundColor({color:ready?'#16834b':'#b77910'});}
+async function settings(){return {...defaults,...(await chrome.storage.local.get('settings')).settings};}
+async function sound(volume){const contexts=await chrome.runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT']});if(!contexts.length)await chrome.offscreen.createDocument({url:'audio.html',reasons:['AUDIO_PLAYBACK'],justification:'Play completion chime'});await chrome.runtime.sendMessage({type:'chime',volume});}
+async function notify(id,chat,tab){const s=await settings();let focused=false;try{focused=tab.active&&(await chrome.windows.get(tab.windowId)).focused;}catch{}if(s.backgroundOnly&&focused)return;if(s.notifications)await chrome.notifications.create('chat-'+id,{type:'basic',iconUrl:'icon.svg',title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);if(s.sound)await sound(s.volume).catch(console.error);}
+async function sync(){const chats=await registry();const tabs=await chrome.tabs.query({});const valid=new Set();for(const t of tabs){if(!isChat(t.url))continue;valid.add(String(t.id));chats[t.id]??={title:t.title,url:t.url,status:'unknown',unread:false};}for(const id of Object.keys(chats))if(!valid.has(id))delete chats[id];await save(chats);}
+chrome.runtime.onInstalled.addListener(()=>serial(sync));chrome.runtime.onStartup.addListener(()=>serial(sync));
+chrome.tabs.onCreated.addListener(()=>serial(sync));chrome.tabs.onUpdated.addListener((id,change)=>{if(change.url||change.status==='complete')serial(sync);});
+chrome.tabs.onRemoved.addListener(id=>serial(async()=>{const c=await registry();delete c[id];await save(c);}));
+async function read(id){const c=await registry();if(c[id]?.unread){c[id].unread=false;await save(c);}}
+chrome.tabs.onActivated.addListener(({tabId})=>serial(async()=>{const t=await chrome.tabs.get(tabId);if((await chrome.windows.get(t.windowId)).focused)await read(tabId);}));
+chrome.windows.onFocusChanged.addListener(id=>{if(id<0)return;serial(async()=>{const [t]=await chrome.tabs.query({windowId:id,active:true});if(t)await read(t.id);});});
+async function open(id){const t=await chrome.tabs.get(id);await chrome.windows.update(t.windowId,{focused:true});await chrome.tabs.update(id,{active:true});await read(id);}
+chrome.notifications.onClicked.addListener(id=>{if(id.startsWith('chat-'))serial(()=>open(Number(id.slice(5))));});
+chrome.runtime.onMessage.addListener((m,sender)=>{
+ if(m.type==='state'&&sender.tab&&isChat(sender.url)){serial(async()=>{const id=sender.tab.id,c=await registry(),old=c[id];const done=m.status==='completed'&&old?.status==='generating';let focused=false;try{const t=await chrome.tabs.get(id);focused=t.active&&(await chrome.windows.get(t.windowId)).focused;}catch{return;}
+ c[id]={title:m.title,url:m.url,status:m.status,started:m.started,finished:done?Date.now():old?.finished,unread:done?!focused:m.status==='completed'&&old?.unread||false};await save(c);if(done)await notify(id,c[id],await chrome.tabs.get(id));});}
+ if(m.type==='open')serial(()=>open(m.id));
+ if(m.type==='test')serial(async()=>{const s=await settings();await chrome.notifications.create({type:'basic',iconUrl:'icon.svg',title:'ChatGPT Notifier',message:'Test notification'}).catch(console.error);await sound(s.volume);});
+});serial(sync);
