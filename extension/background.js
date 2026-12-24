@@ -13,7 +13,7 @@ chrome.runtime.onConnect.addListener(port=>{
  port.onDisconnect.addListener(()=>panels.delete(port));
 });
 function showToast(id,title){
- const host=document.createElement('div');host.style.cssText='all:initial;position:fixed!important;top:20px!important;right:20px!important;z-index:2147483647!important;display:block!important';
+ const host=document.createElement('div');host.style.cssText='all:initial;position:fixed!important;bottom:20px!important;right:20px!important;z-index:2147483647!important;display:block!important';
  const root=host.attachShadow({mode:'closed'}),button=document.createElement('button');
  button.style.cssText='all:initial;display:block;max-width:340px;padding:16px 20px;border:0;border-radius:8px;background-color:#252628!important;color:#e8e8e8!important;color-scheme:dark;font:14px system-ui;text-align:left;cursor:pointer;box-shadow:0 6px 24px #0005';
  const heading=document.createElement('strong');heading.textContent='ChatGPT · Response ready';
