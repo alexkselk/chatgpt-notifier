@@ -3,7 +3,7 @@ let queue=Promise.resolve();
 const serial=fn=>{queue=queue.then(fn).catch(console.error);};
 const isChat=url=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(url||'');
 async function registry(){return (await chrome.storage.session.get('chats')).chats||{};}
-async function save(chats){await chrome.storage.session.set({chats});const a=Object.values(chats),ready=a.filter(x=>x.unread).length,busy=a.filter(x=>x.status==='generating').length;await chrome.action.setBadgeText({text:String(ready||busy||'')});await chrome.action.setBadgeBackgroundColor({color:ready?'#16834b':'#b77910'});}
+async function save(chats){await chrome.storage.session.set({chats});for(const [id,c] of Object.entries(chats))chrome.tabs.sendMessage(Number(id),{type:'favicon-state',status:c.status==='generating'?'generating':c.unread?'unread':'idle'}).catch(()=>{});const a=Object.values(chats),ready=a.filter(x=>x.unread).length,busy=a.filter(x=>x.status==='generating').length;await chrome.action.setBadgeText({text:String(ready||busy||'')});await chrome.action.setBadgeBackgroundColor({color:ready?'#16834b':'#b77910'});}
 async function settings(){return {...defaults,...(await chrome.storage.local.get('settings')).settings};}
 async function sound(volume){const contexts=await chrome.runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT']});if(!contexts.length)await chrome.offscreen.createDocument({url:'audio.html',reasons:['AUDIO_PLAYBACK'],justification:'Play completion chime'});await chrome.runtime.sendMessage({type:'chime',volume});}
 const panels=new Map();
