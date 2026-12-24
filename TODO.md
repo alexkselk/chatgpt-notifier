@@ -7,3 +7,6 @@
 
 - [x] Retain and display last observed request duration in sidebar.
 - [ ] Validate duration retention and cancellation in Chrome.
+
+- [x] Context-sensitive completion notification routing.
+- [ ] Verify sidebar lifecycle, toast and desktop notification routing in Chrome.
