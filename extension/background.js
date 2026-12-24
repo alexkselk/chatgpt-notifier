@@ -27,7 +27,7 @@ async function notify(id,chat,tab){
  if(s.notifications){
   let shown=win?.focused&&[...panels.values()].some(p=>p.windowId===win.id&&p.visible);
   if(!suppressToast&&!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||'ChatGPT']});shown=true;}catch{}}
-  await chrome.notifications.create('chat-'+id,{type:'basic',iconUrl:'icon-128.png',title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);
+  await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,iconUrl:chrome.runtime.getURL('icon-128.png'),title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);
  }
  if(s.sound)await sound(s.volume).catch(console.error);
 }
@@ -42,12 +42,12 @@ async function read(id){const c=await registry();if(c[id]?.unread){c[id].unread=
 chrome.tabs.onActivated.addListener(({tabId})=>serial(async()=>{const t=await chrome.tabs.get(tabId);if((await chrome.windows.get(t.windowId)).focused)await read(tabId);}));
 chrome.windows.onFocusChanged.addListener(id=>{if(id<0)return;serial(async()=>{const [t]=await chrome.tabs.query({windowId:id,active:true});if(t)await read(t.id);});});
 async function open(id){const t=await chrome.tabs.get(id);await chrome.windows.update(t.windowId,{focused:true});await chrome.tabs.update(id,{active:true});await read(id);}
-chrome.notifications.onClicked.addListener(id=>{if(id.startsWith('chat-'))serial(()=>open(Number(id.slice(5))));});
+chrome.notifications.onClicked.addListener(id=>{if(id.startsWith('chat-'))serial(()=>open(Number(id.split('-')[1])));});
 chrome.runtime.onMessage.addListener((m,sender,sendResponse)=>{
  if(m.type==='state'&&sender.tab&&isChat(sender.url||sender.tab.url)){serial(async()=>{const id=sender.tab.id,c=await registry(),old=c[id];const done=m.status==='completed'&&old?.status==='generating';const ended=old?.status==='generating'&&m.status!=='generating'&&m.started>0;const duration=ended?Math.max(0,Date.now()-m.started):old?.url===m.url?old?.duration:undefined;let focused=false;try{const t=await chrome.tabs.get(id);focused=t.active&&(await chrome.windows.get(t.windowId)).focused;}catch{return;}
  c[id]={title:m.title||old?.title||sender.tab.title||'ChatGPT',url:m.url,status:m.status,started:m.started,duration,finished:done?Date.now():old?.finished,unread:done?!focused:m.status==='completed'&&old?.unread||false};await save(c);if(done)await notify(id,c[id],await chrome.tabs.get(id));});}
  if(m.type==='diagnostics') { chrome.tabs.query({}).then(async tabs=>{const results=await Promise.all(tabs.filter(t=>isChat(t.url)).map(async t=>{try{return {id:t.id,title:t.title,detector:await chrome.tabs.sendMessage(t.id,{type:'ping'})};}catch(e){return {id:t.id,title:t.title,error:e.message};}}));sendResponse(results);});return true;}
  if(m.type==='open')serial(()=>open(m.id));
- if(m.type==='test')serial(async()=>{const s=await settings();await chrome.notifications.create({type:'basic',iconUrl:'icon-128.png',title:'ChatGPT Notifier',message:'Test notification'}).catch(console.error);await sound(s.volume);});
+ if(m.type==='test')serial(async()=>{const s=await settings();await chrome.notifications.create('debug-'+Date.now(),{type:'basic',priority:2,iconUrl:chrome.runtime.getURL('icon-128.png'),title:'ChatGPT Notifier',message:'Test notification'}).catch(console.error);await sound(s.volume);});
 });serial(sync);
 chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true}).catch(console.error);
