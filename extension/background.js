@@ -27,7 +27,7 @@ async function notify(id,chat,tab){
  if(s.notifications){
   let shown=win?.focused&&[...panels.values()].includes(win.id);
   if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||'ChatGPT']});shown=true;}catch{}}
-  if(!shown)await chrome.notifications.create('chat-'+id,{type:'basic',iconUrl:'icon.svg',title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);
+  if(!shown)await chrome.notifications.create('chat-'+id,{type:'basic',iconUrl:'icon-128.png',title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);
  }
  if(s.sound)await sound(s.volume).catch(console.error);
 }
@@ -48,6 +48,6 @@ chrome.runtime.onMessage.addListener((m,sender,sendResponse)=>{
  c[id]={title:m.title||old?.title||sender.tab.title||'ChatGPT',url:m.url,status:m.status,started:m.started,duration,finished:done?Date.now():old?.finished,unread:done?!focused:m.status==='completed'&&old?.unread||false};await save(c);if(done)await notify(id,c[id],await chrome.tabs.get(id));});}
  if(m.type==='diagnostics') { chrome.tabs.query({}).then(async tabs=>{const results=await Promise.all(tabs.filter(t=>isChat(t.url)).map(async t=>{try{return {id:t.id,title:t.title,detector:await chrome.tabs.sendMessage(t.id,{type:'ping'})};}catch(e){return {id:t.id,title:t.title,error:e.message};}}));sendResponse(results);});return true;}
  if(m.type==='open')serial(()=>open(m.id));
- if(m.type==='test')serial(async()=>{const s=await settings();await chrome.notifications.create({type:'basic',iconUrl:'icon.svg',title:'ChatGPT Notifier',message:'Test notification'}).catch(console.error);await sound(s.volume);});
+ if(m.type==='test')serial(async()=>{const s=await settings();await chrome.notifications.create({type:'basic',iconUrl:'icon-128.png',title:'ChatGPT Notifier',message:'Test notification'}).catch(console.error);await sound(s.volume);});
 });serial(sync);
 chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true}).catch(console.error);
