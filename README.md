@@ -24,3 +24,5 @@ Shared providers.js contract: id, name, hosts, icon, stopSelector, getTitle. Cha
 0.1.27: Qwen original favicon is fetched by the service worker from an allowlisted HTTPS host, without credentials or referrer, normalized to PNG and cached locally per provider. Existing ChatGPT bundled icon is retained. All surfaces use cached icon or bundled fallback. No live browser validation yet.
 
 0.1.31: toolbar cycles active generating providers every second, showing each provider's count. When no generation is active, unread counts are shown in green by provider; when none remain, the default ChatGPT icon returns. MV3 worker suspension can interrupt the timer until the next wake-up.
+
+0.1.32: toolbar cycles all nonempty provider/status groups independently, including unread green and generating yellow at the same time.

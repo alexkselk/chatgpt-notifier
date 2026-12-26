@@ -55,8 +55,10 @@ async function updateToolbar(chats){
  const all=Object.values(chats);
  const busy=all.filter(c=>c.status==='generating');
  const ready=all.filter(c=>c.unread);
- const selected=busy.length?busy:ready;
- const groups=Object.values(NotifierProviders).map(provider=>({provider,count:selected.filter(c=>(c.provider||notifierProviderFor(c.url)?.id)===provider.id).length,ready:!busy.length})).filter(g=>g.count);
+ const groups=Object.values(NotifierProviders).flatMap(provider=>{
+  const belongs=c=>(c.provider||notifierProviderFor(c.url)?.id)===provider.id;
+  return [{provider,count:busy.filter(belongs).length,ready:false},{provider,count:ready.filter(belongs).length,ready:true}].filter(g=>g.count);
+ });
  const signature=JSON.stringify(groups.map(g=>[g.provider.id,g.count,g.ready]));
  if(signature!==toolbarSignature){toolbarSignature=signature;toolbarGroups=groups;toolbarIndex=0;await enqueueToolbar();}
  if(groups.length>1&&!toolbarTimer)toolbarTimer=setInterval(()=>{toolbarIndex=(toolbarIndex+1)%Math.max(1,toolbarGroups.length);enqueueToolbar().catch(console.error);},1000);
