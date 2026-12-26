@@ -20,3 +20,5 @@ Version 0.1.16 uses the bundled notifier logo for all three favicon states, incl
 Shared providers.js contract: id, name, hosts, icon, stopSelector, getTitle. ChatGPT and Qwen share detector, registry, timers and notifications. Qwen uses temporary Q icon. DOM selectors observed; live integration, collapsed sidebar title and manual cancellation checks pending. Refresh tabs after upgrade.
 
 0.1.26: provider icons in sidebar, popup, toast and desktop notifications; uniform status text. Qwen vector is provisional pending exact asset extraction.
+
+0.1.27: Qwen original favicon is fetched by the service worker from an allowlisted HTTPS host, without credentials or referrer, normalized to PNG and cached locally per provider. Existing ChatGPT bundled icon is retained. All surfaces use cached icon or bundled fallback. No live browser validation yet.

@@ -3,6 +3,35 @@ const defaults={notifications:true,sound:true,backgroundOnly:true,volume:0.6};
 let queue=Promise.resolve();
 const serial=fn=>{queue=queue.then(fn).catch(console.error);};
 const isChat=url=>!!notifierProviderFor(url);
+const iconJobs=new Map();
+async function providerIcon(provider){
+ const key='provider-icon:'+provider.id;
+ return (await chrome.storage.local.get(key))[key]||chrome.runtime.getURL(provider.icon);
+}
+async function cacheProviderIcon(provider,rawURL){
+ if(!provider?.faviconHosts)return;
+ const key='provider-icon:'+provider.id;
+ if(iconJobs.has(key))return iconJobs.get(key);
+ const job=(async()=>{
+  if((await chrome.storage.local.get(key))[key])return;
+  const url=new URL(rawURL);
+  if(url.protocol!=='https:'||!provider.faviconHosts.includes(url.hostname)||url.username||url.password)return;
+  const response=await fetch(url.href,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(10000)});
+  if(!response.ok)return;
+  const blob=await response.blob();
+  if(!/^image\/(png|jpeg|webp|x-icon|vnd.microsoft.icon)$/.test(blob.type)||blob.size>262144)return;
+  const bitmap=await createImageBitmap(blob);
+  const canvas=new OffscreenCanvas(128,128),ctx=canvas.getContext('2d');
+  const scale=Math.min(128/bitmap.width,128/bitmap.height);
+  const w=bitmap.width*scale,h=bitmap.height*scale;
+  ctx.drawImage(bitmap,(128-w)/2,(128-h)/2,w,h);bitmap.close();
+  const png=await canvas.convertToBlob({type:'image/png'});
+  const bytes=new Uint8Array(await png.arrayBuffer());
+  let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+  await chrome.storage.local.set({[key]:'data:image/png;base64,'+btoa(binary)});
+ })().catch(e=>console.warn('Provider favicon:',e.message)).finally(()=>iconJobs.delete(key));
+ iconJobs.set(key,job);return job;
+}
 async function registry(){return (await chrome.storage.session.get('chats')).chats||{};}
 async function save(chats){await chrome.storage.session.set({chats});for(const [id,c] of Object.entries(chats))chrome.tabs.sendMessage(Number(id),{type:'favicon-state',status:c.status==='generating'?'generating':c.unread?'unread':'idle'}).catch(()=>{});const a=Object.values(chats),ready=a.filter(x=>x.unread).length,busy=a.filter(x=>x.status==='generating').length;await chrome.action.setBadgeText({text:String(ready||busy||'')});await chrome.action.setBadgeBackgroundColor({color:ready?'#16834b':'#b77910'});}
 async function settings(){return {...defaults,...(await chrome.storage.local.get('settings')).settings};}
@@ -24,12 +53,13 @@ function showToast(id,title,providerName,iconURL){
 }
 async function notify(id,chat,tab){
  const provider=notifierProviderFor(chat.url)||NotifierProviders.chatgpt;
+ const iconURL=await providerIcon(provider);
  const s=await settings();let win,active;try{win=await chrome.windows.getLastFocused();[active]=await chrome.tabs.query({windowId:win.id,active:true});}catch{}
  const suppressNotification=s.backgroundOnly&&win?.focused&&active?.id===id;
  if(s.notifications&&!suppressNotification){
   let shown=win?.focused&&[...panels.values()].some(p=>p.windowId===win.id&&p.visible);
-  if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||provider.name,provider.name,chrome.runtime.getURL(provider.icon)]});shown=true;}catch{}}
-  if(!shown)await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:chrome.runtime.getURL(provider.icon),title:provider.name+': response ready',message:chat.title||provider.name}).catch(console.error);
+  if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||provider.name,provider.name,iconURL]});shown=true;}catch{}}
+  if(!shown)await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:iconURL,title:provider.name+': response ready',message:chat.title||provider.name}).catch(console.error);
  }
  const quickFocused=win?.focused&&active?.id===id&&Number.isFinite(chat.duration)&&chat.duration<15000;
  if(s.sound&&!quickFocused)await sound(s.volume).catch(console.error);
@@ -47,6 +77,7 @@ chrome.windows.onFocusChanged.addListener(id=>{if(id<0)return;serial(async()=>{c
 async function open(id){const t=await chrome.tabs.get(id);await chrome.windows.update(t.windowId,{focused:true});await chrome.tabs.update(id,{active:true});await read(id);}
 chrome.notifications.onClicked.addListener(id=>{if(id.startsWith('chat-'))serial(()=>open(Number(id.split('-')[1])));});
 chrome.runtime.onMessage.addListener((m,sender,sendResponse)=>{
+ if(m.type==='provider-favicon'&&sender.tab){const provider=notifierProviderFor(sender.url||sender.tab.url);if(provider?.faviconHosts)cacheProviderIcon(provider,m.url).then(()=>sendResponse({ok:true}));else sendResponse({ok:false});return true;}
  if(m.type==='state'&&sender.tab&&isChat(sender.url||sender.tab.url)){serial(async()=>{const id=sender.tab.id,c=await registry(),old=c[id];const done=m.status==='completed'&&old?.status==='generating';const ended=old?.status==='generating'&&m.status!=='generating'&&m.started>0;const duration=ended?Math.max(0,Date.now()-m.started):old?.url===m.url?old?.duration:undefined;let focused=false;try{const t=await chrome.tabs.get(id);focused=t.active&&(await chrome.windows.get(t.windowId)).focused;}catch{return;}
  c[id]={provider:notifierProviderFor(m.url)?.id,title:m.title||old?.title||sender.tab.title||'ChatGPT',url:m.url,status:m.status,started:m.started,duration,finished:done?Date.now():old?.finished,unread:done?!focused:m.status==='completed'&&old?.unread||false};await save(c);if(done)await notify(id,c[id],await chrome.tabs.get(id));});}
  if(m.type==='diagnostics') { chrome.tabs.query({}).then(async tabs=>{const results=await Promise.all(tabs.filter(t=>isChat(t.url)).map(async t=>{try{return {id:t.id,title:t.title,detector:await chrome.tabs.sendMessage(t.id,{type:'ping'})};}catch(e){return {id:t.id,title:t.title,error:e.message};}}));sendResponse(results);});return true;}

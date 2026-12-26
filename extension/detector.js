@@ -4,7 +4,13 @@
  const provider=notifierProviderFor(location.href);
  if(!provider)return;
  let disposed=false;
- const iconURL=chrome.runtime.getURL(provider.icon);
+ let iconURL=chrome.runtime.getURL(provider.icon);
+ const iconKey='provider-icon:'+provider.id;
+ if(provider.faviconHosts){
+  const original=[...document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]')].map(el=>el.href).find(href=>{try{const u=new URL(href);return u.protocol==='https:'&&provider.faviconHosts.includes(u.hostname);}catch{return false;}});
+  chrome.storage.local.get(iconKey).then(r=>{if(r[iconKey]){iconURL=r[iconKey];paintFavicon();}else if(original)chrome.runtime.sendMessage({type:'provider-favicon',url:original}).catch(()=>{});}).catch(()=>{});
+  chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes[iconKey]?.newValue){iconURL=changes[iconKey].newValue;paintFavicon();}});
+ }
  function alive(){if(disposed)return false;try{if(chrome.runtime?.id){chrome.runtime.getManifest();return true;}}catch{}dispose();return false;}
  function dispose(){if(disposed)return;disposed=true;clearInterval(faviconInterval);clearInterval(scanInterval);clearTimeout(timer);observer.disconnect();document.removeEventListener('click',onClick,true);restoreFavicon();}
  let faviconState='idle',overlay=null,originals=new Map(),source='',base=null,loading=false,rendered='';
