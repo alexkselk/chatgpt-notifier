@@ -18,3 +18,5 @@ Version 0.1.16 uses the bundled notifier logo for all three favicon states, incl
 
 ## 0.1.25 — multi-provider MVP
 Shared providers.js contract: id, name, hosts, icon, stopSelector, getTitle. ChatGPT and Qwen share detector, registry, timers and notifications. Qwen uses temporary Q icon. DOM selectors observed; live integration, collapsed sidebar title and manual cancellation checks pending. Refresh tabs after upgrade.
+
+0.1.26: provider icons in sidebar, popup, toast and desktop notifications; uniform status text. Qwen vector is provisional pending exact asset extraction.

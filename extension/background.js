@@ -13,11 +13,11 @@ chrome.runtime.onConnect.addListener(port=>{
  port.onMessage.addListener(m=>{if(Number.isInteger(m.windowId))panels.set(port,{windowId:m.windowId,visible:m.visible===true});});
  port.onDisconnect.addListener(()=>panels.delete(port));
 });
-function showToast(id,title,providerName){
+function showToast(id,title,providerName,iconURL){
  const host=document.createElement('div');host.style.cssText='all:initial;position:fixed!important;bottom:20px!important;right:20px!important;z-index:2147483647!important;display:block!important';
  const root=host.attachShadow({mode:'closed'}),button=document.createElement('button');
  button.style.cssText='all:initial;display:block;max-width:340px;padding:16px 20px;border:0;border-radius:8px;background-color:#252628!important;color:#e8e8e8!important;color-scheme:dark;font:14px system-ui;text-align:left;cursor:pointer;box-shadow:0 6px 24px #0005';
- const heading=document.createElement('strong');heading.textContent=providerName+' · Response ready';
+ const heading=document.createElement('strong');heading.style.cssText='display:flex;align-items:center;gap:8px';const icon=document.createElement('img');icon.src=iconURL;icon.alt='';icon.style.cssText='width:20px;height:20px;object-fit:contain';heading.append(icon,document.createTextNode(providerName+' · Response ready'));
  const label=document.createElement('div');label.style.cssText='margin-top:6px;overflow-wrap:anywhere';label.textContent=title;
  button.append(heading,label);root.append(button);document.documentElement.append(host);
  button.onclick=()=>{chrome.runtime.sendMessage({type:'open',id});host.remove();};setTimeout(()=>host.remove(),10000);
@@ -28,8 +28,8 @@ async function notify(id,chat,tab){
  const suppressNotification=s.backgroundOnly&&win?.focused&&active?.id===id;
  if(s.notifications&&!suppressNotification){
   let shown=win?.focused&&[...panels.values()].some(p=>p.windowId===win.id&&p.visible);
-  if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||provider.name,provider.name]});shown=true;}catch{}}
-  if(!shown)await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:chrome.runtime.getURL('icon-128.png'),title:provider.name+': response ready',message:chat.title||provider.name}).catch(console.error);
+  if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||provider.name,provider.name,chrome.runtime.getURL(provider.icon)]});shown=true;}catch{}}
+  if(!shown)await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:chrome.runtime.getURL(provider.icon),title:provider.name+': response ready',message:chat.title||provider.name}).catch(console.error);
  }
  const quickFocused=win?.focused&&active?.id===id&&Number.isFinite(chat.duration)&&chat.duration<15000;
  if(s.sound&&!quickFocused)await sound(s.volume).catch(console.error);

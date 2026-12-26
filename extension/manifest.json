@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT Notifier",
-  "version": "0.1.25",
+  "version": "0.1.26",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -57,9 +57,7 @@
         "icons/qwen.svg"
       ],
       "matches": [
-        "https://chatgpt.com/*",
-        "https://chat.openai.com/*",
-        "https://chat.qwen.ai/*"
+        "<all_urls>"
       ]
     }
   ]
