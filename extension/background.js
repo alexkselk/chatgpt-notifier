@@ -33,7 +33,37 @@ async function cacheProviderIcon(provider,rawURL){
  iconJobs.set(key,job);return job;
 }
 async function registry(){return (await chrome.storage.session.get('chats')).chats||{};}
-async function save(chats){await chrome.storage.session.set({chats});for(const [id,c] of Object.entries(chats))chrome.tabs.sendMessage(Number(id),{type:'favicon-state',status:c.status==='generating'?'generating':c.unread?'unread':'idle'}).catch(()=>{});const a=Object.values(chats),ready=a.filter(x=>x.unread).length,busy=a.filter(x=>x.status==='generating').length;await chrome.action.setBadgeText({text:String(ready||busy||'')});await chrome.action.setBadgeBackgroundColor({color:ready?'#16834b':'#b77910'});}
+async function save(chats){await chrome.storage.session.set({chats});for(const [id,c] of Object.entries(chats))chrome.tabs.sendMessage(Number(id),{type:'favicon-state',status:c.status==='generating'?'generating':c.unread?'unread':'idle'}).catch(()=>{});await updateToolbar(chats);}
+let toolbarTimer=null,toolbarGroups=[],toolbarIndex=0,toolbarSignature='',toolbarQueue=Promise.resolve();
+async function paintToolbar(){
+ const groups=toolbarGroups;
+ const group=groups.length?groups[toolbarIndex%groups.length]:{provider:NotifierProviders.chatgpt,count:0,ready:false};
+ const provider=group.provider;
+ try{
+  const url=await providerIcon(provider);
+  const response=await fetch(url);
+  const bitmap=await createImageBitmap(await response.blob());
+  const imageData={};
+  for(const size of [16,32]){const canvas=new OffscreenCanvas(size,size),ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0,size,size);imageData[size]=ctx.getImageData(0,0,size,size);}
+  bitmap.close();await chrome.action.setIcon({imageData});
+ }catch{await chrome.action.setIcon({path:provider.icon}).catch(()=>chrome.action.setIcon({path:'icon-32.png'}));}
+ await chrome.action.setBadgeText({text:String(group.count||'')});
+ await chrome.action.setBadgeBackgroundColor({color:group.ready?'#16834b':'#b77910'});
+}
+function enqueueToolbar(){toolbarQueue=toolbarQueue.catch(console.error).then(paintToolbar);return toolbarQueue;}
+async function updateToolbar(chats){
+ const all=Object.values(chats);
+ const busy=all.filter(c=>c.status==='generating');
+ const ready=all.filter(c=>c.unread);
+ const selected=busy.length?busy:ready;
+ const groups=Object.values(NotifierProviders).map(provider=>({provider,count:selected.filter(c=>(c.provider||notifierProviderFor(c.url)?.id)===provider.id).length,ready:!busy.length})).filter(g=>g.count);
+ const signature=JSON.stringify(groups.map(g=>[g.provider.id,g.count,g.ready]));
+ if(signature!==toolbarSignature){toolbarSignature=signature;toolbarGroups=groups;toolbarIndex=0;await enqueueToolbar();}
+ if(groups.length>1&&!toolbarTimer)toolbarTimer=setInterval(()=>{toolbarIndex=(toolbarIndex+1)%Math.max(1,toolbarGroups.length);enqueueToolbar().catch(console.error);},1000);
+ if(groups.length<=1&&toolbarTimer){clearInterval(toolbarTimer);toolbarTimer=null;}
+}
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&Object.keys(changes).some(k=>k.startsWith('provider-icon:')))enqueueToolbar().catch(console.error);});
+
 async function settings(){return {...defaults,...(await chrome.storage.local.get('settings')).settings};}
 async function sound(volume){const contexts=await chrome.runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT']});if(!contexts.length)await chrome.offscreen.createDocument({url:'audio.html',reasons:['AUDIO_PLAYBACK'],justification:'Play completion chime'});await chrome.runtime.sendMessage({type:'chime',volume});}
 const panels=new Map();
