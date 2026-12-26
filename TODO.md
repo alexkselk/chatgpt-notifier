@@ -13,3 +13,6 @@
 
 - [x] Preserve generation on new-chat URL adoption; explicit cancellation; deduplicate completion by timestamp.
 - [ ] Verify short requests and server-error detection with live DOM evidence.
+
+## 0.1.25 — multi-provider MVP
+Shared providers.js contract: id, name, hosts, icon, stopSelector, getTitle. ChatGPT and Qwen share detector, registry, timers and notifications. Qwen uses temporary Q icon. DOM selectors observed; live integration, collapsed sidebar title and manual cancellation checks pending. Refresh tabs after upgrade.

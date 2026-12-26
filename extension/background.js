@@ -1,7 +1,8 @@
+importScripts('providers.js');
 const defaults={notifications:true,sound:true,backgroundOnly:true,volume:0.6};
 let queue=Promise.resolve();
 const serial=fn=>{queue=queue.then(fn).catch(console.error);};
-const isChat=url=>/^https:\/\/(chatgpt\.com|chat\.openai\.com)\//.test(url||'');
+const isChat=url=>!!notifierProviderFor(url);
 async function registry(){return (await chrome.storage.session.get('chats')).chats||{};}
 async function save(chats){await chrome.storage.session.set({chats});for(const [id,c] of Object.entries(chats))chrome.tabs.sendMessage(Number(id),{type:'favicon-state',status:c.status==='generating'?'generating':c.unread?'unread':'idle'}).catch(()=>{});const a=Object.values(chats),ready=a.filter(x=>x.unread).length,busy=a.filter(x=>x.status==='generating').length;await chrome.action.setBadgeText({text:String(ready||busy||'')});await chrome.action.setBadgeBackgroundColor({color:ready?'#16834b':'#b77910'});}
 async function settings(){return {...defaults,...(await chrome.storage.local.get('settings')).settings};}
@@ -12,28 +13,29 @@ chrome.runtime.onConnect.addListener(port=>{
  port.onMessage.addListener(m=>{if(Number.isInteger(m.windowId))panels.set(port,{windowId:m.windowId,visible:m.visible===true});});
  port.onDisconnect.addListener(()=>panels.delete(port));
 });
-function showToast(id,title){
+function showToast(id,title,providerName){
  const host=document.createElement('div');host.style.cssText='all:initial;position:fixed!important;bottom:20px!important;right:20px!important;z-index:2147483647!important;display:block!important';
  const root=host.attachShadow({mode:'closed'}),button=document.createElement('button');
  button.style.cssText='all:initial;display:block;max-width:340px;padding:16px 20px;border:0;border-radius:8px;background-color:#252628!important;color:#e8e8e8!important;color-scheme:dark;font:14px system-ui;text-align:left;cursor:pointer;box-shadow:0 6px 24px #0005';
- const heading=document.createElement('strong');heading.textContent='ChatGPT · Response ready';
+ const heading=document.createElement('strong');heading.textContent=providerName+' · Response ready';
  const label=document.createElement('div');label.style.cssText='margin-top:6px;overflow-wrap:anywhere';label.textContent=title;
  button.append(heading,label);root.append(button);document.documentElement.append(host);
  button.onclick=()=>{chrome.runtime.sendMessage({type:'open',id});host.remove();};setTimeout(()=>host.remove(),10000);
 }
 async function notify(id,chat,tab){
+ const provider=notifierProviderFor(chat.url)||NotifierProviders.chatgpt;
  const s=await settings();let win,active;try{win=await chrome.windows.getLastFocused();[active]=await chrome.tabs.query({windowId:win.id,active:true});}catch{}
  const suppressNotification=s.backgroundOnly&&win?.focused&&active?.id===id;
  if(s.notifications&&!suppressNotification){
   let shown=win?.focused&&[...panels.values()].some(p=>p.windowId===win.id&&p.visible);
-  if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||'ChatGPT']});shown=true;}catch{}}
-  if(!shown)await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:chrome.runtime.getURL('icon-128.png'),title:'ChatGPT: response ready',message:chat.title||'ChatGPT'}).catch(console.error);
+  if(!shown&&win?.focused&&active){try{await chrome.scripting.executeScript({target:{tabId:active.id},func:showToast,args:[id,chat.title||provider.name,provider.name]});shown=true;}catch{}}
+  if(!shown)await chrome.notifications.create('chat-'+id+'-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:chrome.runtime.getURL('icon-128.png'),title:provider.name+': response ready',message:chat.title||provider.name}).catch(console.error);
  }
  const quickFocused=win?.focused&&active?.id===id&&Number.isFinite(chat.duration)&&chat.duration<15000;
  if(s.sound&&!quickFocused)await sound(s.volume).catch(console.error);
 }
-async function ensureDetector(t){if(!isChat(t.url)||t.discarded||t.status==='loading')return;try{const p=await chrome.tabs.sendMessage(t.id,{type:'ping'});if(p?.version===3)return;}catch{}try{await chrome.scripting.executeScript({target:{tabId:t.id},files:['detector.js']});}catch(e){console.warn('Detector injection',t.id,e.message);}}
-async function sync(){const chats=await registry();const tabs=await chrome.tabs.query({});const valid=new Set();for(const t of tabs){if(!isChat(t.url))continue;valid.add(String(t.id));const old=chats[t.id];chats[t.id]={...(old?.url===t.url?old:{status:'unknown',unread:false}),title:t.title||old?.title||'ChatGPT',url:t.url};}for(const id of Object.keys(chats))if(!valid.has(id))delete chats[id];await save(chats);await Promise.all(tabs.map(ensureDetector));}
+async function ensureDetector(t){if(!isChat(t.url)||t.discarded||t.status==='loading')return;try{const p=await chrome.tabs.sendMessage(t.id,{type:'ping'});if(p?.version===4)return;}catch{}try{await chrome.scripting.executeScript({target:{tabId:t.id},files:['providers.js','detector.js']});}catch(e){console.warn('Detector injection',t.id,e.message);}}
+async function sync(){const chats=await registry();const tabs=await chrome.tabs.query({});const valid=new Set();for(const t of tabs){if(!isChat(t.url))continue;valid.add(String(t.id));const old=chats[t.id];chats[t.id]={...(old?.url===t.url?old:{status:'unknown',unread:false}),provider:notifierProviderFor(t.url).id,title:(old?.url===t.url&&old?.title)||t.title||notifierProviderFor(t.url).name,url:t.url};}for(const id of Object.keys(chats))if(!valid.has(id))delete chats[id];await save(chats);await Promise.all(tabs.map(ensureDetector));}
 chrome.alarms.onAlarm.addListener(a=>{if(a.name==='detector-health')serial(sync);});
 chrome.alarms.create('detector-health',{periodInMinutes:1});
 chrome.runtime.onInstalled.addListener(()=>serial(sync));chrome.runtime.onStartup.addListener(()=>serial(sync));
@@ -46,7 +48,7 @@ async function open(id){const t=await chrome.tabs.get(id);await chrome.windows.u
 chrome.notifications.onClicked.addListener(id=>{if(id.startsWith('chat-'))serial(()=>open(Number(id.split('-')[1])));});
 chrome.runtime.onMessage.addListener((m,sender,sendResponse)=>{
  if(m.type==='state'&&sender.tab&&isChat(sender.url||sender.tab.url)){serial(async()=>{const id=sender.tab.id,c=await registry(),old=c[id];const done=m.status==='completed'&&old?.status==='generating';const ended=old?.status==='generating'&&m.status!=='generating'&&m.started>0;const duration=ended?Math.max(0,Date.now()-m.started):old?.url===m.url?old?.duration:undefined;let focused=false;try{const t=await chrome.tabs.get(id);focused=t.active&&(await chrome.windows.get(t.windowId)).focused;}catch{return;}
- c[id]={title:m.title||old?.title||sender.tab.title||'ChatGPT',url:m.url,status:m.status,started:m.started,duration,finished:done?Date.now():old?.finished,unread:done?!focused:m.status==='completed'&&old?.unread||false};await save(c);if(done)await notify(id,c[id],await chrome.tabs.get(id));});}
+ c[id]={provider:notifierProviderFor(m.url)?.id,title:m.title||old?.title||sender.tab.title||'ChatGPT',url:m.url,status:m.status,started:m.started,duration,finished:done?Date.now():old?.finished,unread:done?!focused:m.status==='completed'&&old?.unread||false};await save(c);if(done)await notify(id,c[id],await chrome.tabs.get(id));});}
  if(m.type==='diagnostics') { chrome.tabs.query({}).then(async tabs=>{const results=await Promise.all(tabs.filter(t=>isChat(t.url)).map(async t=>{try{return {id:t.id,title:t.title,detector:await chrome.tabs.sendMessage(t.id,{type:'ping'})};}catch(e){return {id:t.id,title:t.title,error:e.message};}}));sendResponse(results);});return true;}
  if(m.type==='open')serial(()=>open(m.id));
  if(m.type==='test')serial(async()=>{const s=await settings();await chrome.notifications.create('debug-'+Date.now(),{type:'basic',priority:2,silent:true,iconUrl:chrome.runtime.getURL('icon-128.png'),title:'ChatGPT Notifier',message:'Test notification'}).catch(console.error);await sound(s.volume);});

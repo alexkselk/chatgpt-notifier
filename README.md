@@ -15,3 +15,6 @@ Version 0.1.13: completion routing is mutually exclusive: visible sidebar, in-pa
 Tab favicon indicators: yellow during generation, green for unread completion; the original favicon is restored on read. Uses local canvas compositing of the page favicon; no new permissions. Existing ChatGPT tabs should be refreshed after upgrading.
 
 Version 0.1.16 uses the bundled notifier logo for all three favicon states, including idle (no dot). Original page icons are restored when the favicon controller shuts down.
+
+## 0.1.25 — multi-provider MVP
+Shared providers.js contract: id, name, hosts, icon, stopSelector, getTitle. ChatGPT and Qwen share detector, registry, timers and notifications. Qwen uses temporary Q icon. DOM selectors observed; live integration, collapsed sidebar title and manual cancellation checks pending. Refresh tabs after upgrade.
