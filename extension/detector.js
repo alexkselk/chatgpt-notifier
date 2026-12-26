@@ -35,10 +35,13 @@
  chrome.runtime.onMessage.addListener(m=>{if(m.type==='favicon-state'){faviconState=m.status;paintFavicon();}});
  const faviconInterval=setInterval(()=>{if(alive())paintFavicon();},1000);
  let url=location.href, busy=false, started=0, timer, cancelled=false, last='';
+ const trace=[];let lastProbe='';
+ function probe(){if(provider.id!=='qwen')return;const sample={visibility:document.visibilityState,stop:!!stop(),rawStop:!!document.querySelector(provider.stopSelector),busy};const key=JSON.stringify(sample);if(key!==lastProbe){lastProbe=key;trace.push({at:new Date().toISOString(),...sample});if(trace.length>40)trace.shift();}}
  const stop=()=>[...document.querySelectorAll(provider.stopSelector)].find(el=>el.getClientRects().length>0&&getComputedStyle(el).visibility==='visible');
  function send(status){if(!alive())return;const key=JSON.stringify([location.href,provider.getTitle(),status,started]);if(key===last)return;last=key;try{chrome.runtime.sendMessage({type:'state',status,url:location.href,title:provider.getTitle(),started}).catch(e=>{if(/context invalidated/i.test(e.message)){dispose();return;}if(!alive())return;if(last===key)last='';console.warn('ChatGPT Notifier:',e.message);});}catch(e){if(/context invalidated/i.test(e.message)){dispose();return;}if(alive()){last='';console.warn('ChatGPT Notifier:',e.message);}}}
  function scan(){
  if(!alive())return;
+ probe();
  if(url!==location.href){url=location.href;busy=false;cancelled=false;started=0;clearTimeout(timer);timer=null;send('idle');}
  if(stop()){clearTimeout(timer);timer=null;if(!busy){busy=true;started=Date.now();cancelled=false;}send('generating');return;}
  if(busy&&!timer){timer=setTimeout(()=>{timer=null;if(!alive()||stop())return;busy=false;send(cancelled?'idle':'completed');},1800);}
@@ -46,7 +49,7 @@
  }
  function onClick(e){if(alive()&&stop()?.contains(e.target))cancelled=true;}
  document.addEventListener('click',onClick,true);
- const observer=new MutationObserver(scan);observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-label','data-testid','data-composer-primary-action']});
- chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(m.type==='ping')reply({version:4,provider:provider.id,stop:!!stop(),busy,started,title:provider.getTitle()});});
+ const observer=new MutationObserver(scan);observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:provider.id==='qwen'?['aria-label','data-testid','data-composer-primary-action','class','style','hidden','disabled']:['aria-label','data-testid','data-composer-primary-action']});
+ chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(m.type==='ping')reply({version:4,provider:provider.id,stop:!!stop(),busy,started,title:provider.getTitle(),visibility:document.visibilityState,trace});});
  const scanInterval=setInterval(scan,1000);scan();
 })();

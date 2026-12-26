@@ -18,3 +18,6 @@
 Shared providers.js contract: id, name, hosts, icon, stopSelector, getTitle. ChatGPT and Qwen share detector, registry, timers and notifications. Qwen uses temporary Q icon. DOM selectors observed; live integration, collapsed sidebar title and manual cancellation checks pending. Refresh tabs after upgrade.
 
 0.1.27: Qwen original favicon is fetched by the service worker from an allowlisted HTTPS host, without credentials or referrer, normalized to PNG and cached locally per provider. Existing ChatGPT bundled icon is retained. All surfaces use cached icon or bundled fallback. No live browser validation yet.
+
+## Qwen background completion
+Reported: completion detected only when activating tab. 0.1.29 observes additional Qwen DOM attributes and exposes bounded transition trace via detector ping. Root cause unconfirmed; if DOM itself freezes, a different signal is needed.
