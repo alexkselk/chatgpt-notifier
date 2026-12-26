@@ -27,5 +27,4 @@ input{accent-color:#a3a5a9}
 .heading{margin-bottom:18px}
 .heading #summary{margin:0}
 
-.chat{grid-template-columns:10px 20px minmax(0,1fr)}
-.provider-icon{width:20px;height:20px;object-fit:contain;display:block}
+.provider-icon{width:1em;height:1em;object-fit:contain;display:inline-block;vertical-align:-0.12em;margin-right:0.35em}
