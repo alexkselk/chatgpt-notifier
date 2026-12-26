@@ -12,7 +12,7 @@
   chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes[iconKey]?.newValue){iconURL=changes[iconKey].newValue;paintFavicon();}});
  }
  function alive(){if(disposed)return false;try{if(chrome.runtime?.id){chrome.runtime.getManifest();return true;}}catch{}dispose();return false;}
- function dispose(){if(disposed)return;disposed=true;clearInterval(faviconInterval);clearInterval(scanInterval);clearTimeout(timer);observer.disconnect();document.removeEventListener('click',onClick,true);restoreFavicon();}
+ function dispose(){if(disposed)return;disposed=true;clearInterval(faviconInterval);clearInterval(scanInterval);clearTimeout(timer);observer.disconnect();document.removeEventListener('click',onClick,true);window.removeEventListener('focus',reportFocus);document.removeEventListener('visibilitychange',reportFocus);restoreFavicon();}
  let faviconState='idle',overlay=null,originals=new Map(),source='',base=null,loading=false,rendered='';
  function restoreFavicon(){
   overlay?.remove();overlay=null;rendered='';
@@ -48,6 +48,9 @@
  else if(!busy&&(!last||JSON.parse(last)[1]!==provider.getTitle()))send(last&&JSON.parse(last)[2]==='completed'?'completed':'idle');
  }
  function onClick(e){if(alive()&&stop()?.contains(e.target))cancelled=true;}
+ function reportFocus(){if(alive()&&document.visibilityState==='visible'&&document.hasFocus())chrome.runtime.sendMessage({type:'chat-focused'}).catch(()=>{});}
+ window.addEventListener('focus',reportFocus);
+ document.addEventListener('visibilitychange',reportFocus);
  document.addEventListener('click',onClick,true);
  const observer=new MutationObserver(scan);observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:provider.id==='qwen'?['aria-label','data-testid','data-composer-primary-action','class','style','hidden','disabled']:['aria-label','data-testid','data-composer-primary-action']});
  chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(m.type==='ping')reply({version:4,provider:provider.id,stop:!!stop(),busy,started,title:provider.getTitle(),visibility:document.visibilityState,trace});});
